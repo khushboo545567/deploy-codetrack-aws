@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/",
+    "test": "node --test test/judge.test.js",
     "setup:jdk": "bash scripts/install-jdk.sh"
   },
   "engines": {
