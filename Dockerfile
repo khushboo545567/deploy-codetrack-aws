@@ -5,10 +5,12 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY package.json server.js judge.js problems.js ./
+COPY package.json *.js ./
 COPY public ./public
 
-ENV HOST=0.0.0.0 PORT=3000
+RUN mkdir -p /app/data && chown node:node /app/data
+
+ENV HOST=0.0.0.0 PORT=3000 CODETRACK_DATA_DIR=/app/data
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]

@@ -1,27 +1,214 @@
-# CodeTrack
+# CodeTrack — Finals Contest Platform
 
-A local, LeetCode-style practice page with everything on one screen:
-
-- **Problem statement** with input/output spec, examples and constraints
-- **Code editor** with line numbers, auto-indent, Tab / Shift+Tab, `Ctrl/Cmd + Enter` to run
-- **Four languages**: Python 3, JavaScript (Node.js), C++17 (g++) and Java
-- **Test cases** (3 public samples + 7 hidden tests, including large performance tests)
-- **A real judge** that compiles C++/Java once per submission, then runs each test in an isolated
-  subprocess with time, CPU, memory and output limits and compares stdout to the expected answer
-
-Zero npm dependencies — just Node.js 18+, Python 3, `g++` (for C++) and a JDK (for Java).
+A local, LeetCode-style coding contest platform: 10 finalists compete on 3 problems with a live
+timer, a sandboxed subprocess judge, an organizer control room and an anti-cheating suite. Zero npm
+dependencies — just Node.js 18+, Python 3, `g++` (for C++) and a JDK (for Java).
 
 ## Quick start
 
 ```bash
-npm start          # serves http://localhost:3000
-npm test           # runs the judge test suite (18 end-to-end tests)
-npm run setup:jdk  # optional: if Java isn't installed, fetch Temurin JDK 21 into .tools/jdk
+npm start          # serves http://localhost:3000 (127.0.0.1 by default)
+npm test           # judge suite (18 tests) + contest suite (14 tests)
+npm run setup:jdk  # optional: fetch Temurin JDK 21 into .tools/jdk if Java is missing
+
+# Expose on the LAN so finalists can connect:
+HOST=0.0.0.0 PORT=3000 npm start
 ```
 
-Environment variables: `PORT` (default `3000`) and `HOST` (default `127.0.0.1`).
+- Contestant page: `http://<host>:3000/`
+- Organizer panel: `http://<host>:3000/admin`
 
-### Java toolchain
+Environment variables: `PORT` (default `3000`), `HOST` (default `127.0.0.1`),
+`CODETRACK_DATA_DIR` (default `./data`), and `TRUST_PROXY=1` if you run behind a reverse proxy and
+want `X-Forwarded-For` used for client IP logging.
+
+## Credentials
+
+All credentials are hardcoded server-side in `contest.js` and never sent to non-admin clients.
+
+**Organizer panel** (`/admin`)
+
+| Field | Value |
+| --- | --- |
+| Email | `hp15spraveen@gmail.com` |
+| Password | `CT-Finals#9xK4pR2v` |
+
+**Contestant access codes** (10 finalists, one code each)
+
+| Finalist | Access code |
+| --- | --- |
+| Finalist 1 | `CT-7F6B-274B` |
+| Finalist 2 | `CT-M95G-2ZR7` |
+| Finalist 3 | `CT-EN32-EVEX` |
+| Finalist 4 | `CT-ZRCG-V3KH` |
+| Finalist 5 | `CT-BWEK-BFDA` |
+| Finalist 6 | `CT-YQY4-NN7Q` |
+| Finalist 7 | `CT-KGTE-Z9DB` |
+| Finalist 8 | `CT-XHEH-Q5P2` |
+| Finalist 9 | `CT-JSA3-ZD6Q` |
+| Finalist 10 | `CT-H8UE-AV2K` |
+
+Sign-in normalizes codes: case is ignored and dashes/spaces are optional
+(`ct 7f6b 274b` works). To rotate codes or the admin password, edit
+`ADMIN_PASSWORD` / `CONTESTANT_DEFS` at the top of `contest.js`, restart the server and use
+**Reset contest** in the admin panel (or delete `data/`).
+
+## How the contest works
+
+1. **Organizer signs in** at `/admin` and schedules a start time + duration (minutes), or clicks
+   **Start now**. Scheduled contests start automatically on the server clock; when time runs out the
+   contest ends automatically. The organizer can **Extend**, **End now**, or **Reset** the contest at
+   any time.
+2. **Finalists sign in** at `/` with their access code. Before the contest starts, between schedule
+   and start, and after it ends, the workspace is locked behind an overlay showing the countdown.
+   When the contest starts, the overlay unlocks automatically.
+3. **The workspace** has three problem tabs (Merge Intervals, Balanced Brackets, Grid Escape),
+   rendered statements, four languages (Python 3, JavaScript/Node.js, C++17, Java), and Run samples /
+   Submit buttons. Code is saved per finalist, problem and language in `localStorage`.
+4. **Scoring** uses an ICPC-style leaderboard: most problems solved first, then lowest penalty
+   (time from contest start to acceptance + 20 minutes per wrong submission before acceptance).
+5. **Plagiarism detection** compares every submission against other finalists' latest submission for
+   the same problem and language using 5-token shingle Jaccard similarity (comments/strings
+   stripped, threshold 85%, minimum 30 tokens). Alerts appear in the organizer panel with the two
+   finalists, problem, language, similarity and submission IDs; deduplicated per pair/problem.
+
+### Problems
+
+| # | Title | Difficulty | Summary |
+| --- | --- | --- | --- |
+| 1 | Merge Intervals | Medium | Merge overlapping/touching closed intervals and print them in order |
+| 2 | Balanced Brackets | Easy | Print `YES`/`NO` for whether `()[]{}` brackets are balanced |
+| 3 | Grid Escape | Hard | Shortest 4-directional path from `S` to `E` in a grid with walls, or `-1` |
+
+Each problem has 10 tests: 3 public samples and 7 hidden tests (including large performance tests,
+e.g. 50,000-character bracket strings and 300×300 grids). Passing hidden tests never leak their
+inputs or expected outputs; failing tests reveal details to help debugging.
+
+## Anti-cheating suite
+
+Everything is enabled by default (`requireFullscreen`, `blockPaste`, `singleDevice` are all `true`).
+
+| Area | Behaviour |
+| --- | --- |
+| Contest window enforcement | `/api/judge` is rejected (403 `contest_not_started` / `contest_ended`) outside the running window and logged as `rejected_outside_window` |
+| Clipboard blocking | Paste, copy, cut, drag-start/drop and right-click are blocked during the contest and reported (`paste`, `copy`, `cut`, `drag_drop`, `context_menu`); can be disabled with the `blockPaste` admin toggle |
+| Tab / focus monitoring | `visibilitychange` → `tab_switch`; window blur → `window_blur`; fullscreen exit → `fullscreen_exit`; all sent to `/api/events` with IP and User-Agent |
+| Fullscreen enforcement | While `requireFullscreen` is on, leaving fullscreen locks the workspace with an overlay until fullscreen is restored; exit is recorded |
+| One device per code | While `singleDevice` is on, a second browser signing in with the same code gets HTTP 409 `already_signed_in` until the organizer uses **Reset session** (or the contest is reset) |
+| Multi-tab detection | `BroadcastChannel` per contestant detects a second tab; the second tab locks itself and reports `multi_tab` |
+| Devtools / screenshot shortcuts | `F12`, `Ctrl/Cmd+Shift+I/J/C/K`, `Ctrl/Cmd+U/S/P` are blocked and logged (`devtools_shortcut`); `PrintScreen` logs `screenshot_attempt` |
+| Rate limits | Per-contestant judge cooldown (run 1.5 s, submit 10 s → HTTP 429 with `retryAfterMs` / `Retry-After`), one in-flight judge job per contestant (409 `judge_in_progress`), and login throttling (20 failures per IP per scope per 5 minutes → 429 `too_many_attempts`) |
+| Hidden-test protection | Public problem payloads contain statements/starters only; hidden test inputs/expected outputs stay on the server |
+| Cross-contestant similarity | Automatic plagiarism alerts on submit (see above) |
+| Organizer controls | Lock/unlock a contestant (403 `blocked` on all contestant APIs), reset a contestant's session/device lock, reset the whole contest, toggle anti-cheat policy |
+| Audit trail | Events (violations, admin actions, contest clock changes, rejected submissions) logged with timestamps, IP and User-Agent; visible in the admin activity log |
+| Server-side sessions | Random 32-byte token in an `HttpOnly; SameSite=Lax` cookie (`ct_session`, 24 h TTL); only its SHA-256 hash is stored on disk |
+| Watermark | Browser displays a tiled watermark with the contestant's name and ID over the workspace |
+
+When `singleDevice` is turned off, signing in on a second device replaces the previous session and
+logs `session_replaced`.
+
+### Organizer panel
+
+`/admin` provides:
+
+- **Contest control** — schedule start (local date/time input) + duration, Start now, End now,
+  Extend by N minutes, Reset contest (requires confirmation; wipes submissions, violations, alerts
+  and sessions).
+- **Anti-cheat policy** — fullscreen enforcement, clipboard blocking, one-device lock toggles.
+- **Leaderboard** — live ranks, solved, penalty, last accepted, submissions, violations, online
+  status.
+- **Contestants** — code, live session/online state, last IP/User-Agent, submit/run counts, flags,
+  reset-session and lock/unlock buttons.
+- **Plagiarism alerts**, **Submissions** (metadata; click **View code** to open the code modal), and
+  **Activity & violation log**.
+- Auto-refreshes every 5 seconds and ticks the contest countdown locally using the server clock.
+
+## Judge
+
+| Aspect | Details |
+| --- | --- |
+| Execution | Each test spawns a fresh process in the submission's temporary directory, gets the test input on stdin and is killed after it exits (process group) |
+| Languages | Python 3 (`python3 -I main.py`), JavaScript (`node --max-old-space-size=256 main.js`), C++17 (`g++ -std=c++17 -O2 main.cpp` → `./solution`), Java (`javac -d . Main.java` → `java -Xmx256m -cp . Main`) |
+| Compilation | C++ and Java are compiled once per submission (15 s limit). A failed compile returns `compile_error` with compiler diagnostics and runs no tests |
+| Time limit | 3 s wall clock and 3 s CPU per test |
+| Memory limit | 512 MB for Python/C++ (`ulimit -v`), 256 MB heap for Node.js (`--max-old-space-size`) and Java (`-Xmx`); no `ulimit -v` for JVM/Node since they reserve large virtual address spaces |
+| Output limit | 8 MB of stdout per test |
+| Comparison | Token by token, so trailing spaces, `\r\n` and blank lines are ignored |
+| Verdicts | `accepted`, `wrong_answer`, `compile_error`, `runtime_error`, `time_limit_exceeded`, `memory_limit_exceeded`, `output_limit_exceeded`, `internal_error` |
+| `run` mode | Runs the 3 sample tests, reports all of them |
+| `submit` mode | Compiles (if needed) and runs the full 10-test suite, stopping at the first failing test |
+| Details | Input/expected/output/stderr returned for sample tests and failing tests; hidden tests that pass do not leak data |
+
+### API
+
+Public:
+
+- `GET /api/config` — first problem (`merge-intervals`) meta, `problems` metadata, detected
+  `languages`, `sampleCount` (3), `testCount` (10)
+- `POST /api/auth/login` — body `{ "code": "CT-..." }`; sets session cookie
+- `POST /api/auth/logout`
+- `POST /api/admin/login` — body `{ "email", "password" }`; sets admin session cookie
+- `POST /api/admin/logout`
+- `GET /api/session` — who is signed in on this browser
+
+Contestant (session cookie required):
+
+- `GET /api/contest` — contest phase/clock/settings, contestant info, public problems (statements +
+  starters), own submissions, violation counts, available languages
+- `POST /api/events` — body `{ "type", "detail" }`; allowed types: `paste`, `copy`, `cut`,
+  `context_menu`, `drag_drop`, `tab_switch`, `window_blur`, `fullscreen_exit`, `multi_tab`,
+  `devtools_shortcut`, `screenshot_attempt`
+- `POST /api/judge` — body `{ "problemId", "language", "code", "mode": "run" | "submit" }`; only
+  allowed while the contest is running and the contestant is not locked; returns `verdict`,
+  `passed`, `executed`, `total`, `stoppedEarly`, `timeMs`, `results`, `submissionId`, and
+  `compileError` on compile errors
+
+Organizer (admin session cookie required):
+
+- `GET /api/admin/overview` — contest state, leaderboard, contestants (IP/UA/session/stats), alerts,
+  submission metadata, activity log
+- `GET /api/admin/submissions/:id` — full submission including code
+- `POST /api/admin/contest/schedule` — `{ "startAt": ISO string or ms, "durationMinutes": 1..1440 }`
+- `POST /api/admin/contest/start` — `{ "durationMinutes"? }`
+- `POST /api/admin/contest/end`
+- `POST /api/admin/contest/extend` — `{ "minutes": 1..600 }`
+- `POST /api/admin/contest/settings` — any of `requireFullscreen`, `blockPaste`, `singleDevice`
+  (booleans)
+- `POST /api/admin/contest/reset` — `{ "confirm": true }`
+- `POST /api/admin/contestants/:id/reset-session`
+- `POST /api/admin/contestants/:id/block` — `{ "blocked": true | false }`
+
+Errors are JSON `{ "error": "...", "code": "..." }`; notable codes include `not_authenticated`,
+`session_ended`, `admin_required`, `blocked`, `already_signed_in`, `contest_not_running`,
+`contest_not_started`, `contest_ended`, `judge_in_progress`, `rate_limited`,
+`too_many_attempts`, `invalid_event`.
+
+## Persistence
+
+State is stored as JSON under `CODETRACK_DATA_DIR` (default `./data`):
+
+- `state.json` — contest configuration/settings, contestant records, submissions (including code),
+  events, alerts; written atomically with mode `0600`.
+- `sessions.json` — active admin/contestant sessions keyed by SHA-256 token hash (raw tokens are
+  never written to disk); mode `0600`.
+
+Contest phase, submissions, events, alerts, sessions and admin policy survive restarts. Use the
+admin **Reset contest** button (or stop the server and remove `data/`) for a clean event. The
+`data/` directory is git-ignored and Docker-excluded.
+
+## Docker
+
+```bash
+docker compose up -d --build    # http://localhost:3000 and /admin
+```
+
+The container runs as an unprivileged `node` user with a read-only root filesystem, dropped
+capabilities and a `/tmp` tmpfs. Contest data is kept on the named volume `codetrack-data` mounted
+at `/app/data` (writable by `node`), so `docker compose up -d --build` redeploys keep the contest
+state.
+
+## Java toolchain
 
 The judge looks for Java in this order: `CODETRACK_JAVA_HOME`, `JAVA_HOME`, a project-local JDK at
 `.tools/jdk`, then `javac`/`java` on `PATH`. Only languages whose toolchain is actually detected
@@ -32,86 +219,51 @@ If you don't have root or a JDK installed, run `npm run setup:jdk`. It downloads
 `JDK_VERSION=17 npm run setup:jdk` to pick a different major version. Restart the server after
 installing.
 
-## Using the page
-
-1. Pick **Python 3**, **JavaScript (Node.js)**, **C++ (g++ 17)** or **Java** in the toolbar.
-   C++ submissions are compiled as `main.cpp` (`g++ -std=c++17 -O2`); Java submissions must
-   define `public class Main` with a `main` method.
-2. Write a program that reads from **stdin** and writes to **stdout**.
-3. **Run samples** checks the 3 sample tests and reports each one.
-4. **Submit** judges against all 10 tests (including hidden ones) and stops at the first failure.
-
-Your code per language and your last selected language are saved in `localStorage`.
-
-## The problem
-
-**Merge Intervals** (Medium) — given `n` closed intervals, merge every pair of overlapping or
-touching intervals and print the disjoint result in increasing start order.
-
-| Input | Output |
-| --- | --- |
-| First line `n`, then `n` lines of `l r` | First line `m`, then `m` lines of `L R` |
-
-`1 ≤ n ≤ 2 × 10⁵`, `−10⁹ ≤ l ≤ r ≤ 10⁹`. Sample 2 is `1 4 / 4 5 → 1 5` (touching intervals merge).
-
-## Judge behaviour
-
-| Aspect | Details |
-| --- | --- |
-| Execution | Each test spawns a fresh process in the submission's temporary directory, gets the test input on stdin and is killed after it exits (process group) |
-| Languages | Python 3 (`python3 -I main.py`), JavaScript (`node --max-old-space-size=256 main.js`), C++17 (`g++ -std=c++17 -O2 main.cpp` → `./solution`), Java (`javac -d . Main.java` → `java -Xmx256m -cp . Main`) |
-| Compilation | C++ and Java are compiled once per submission (15 s limit). A failed compile returns `compile_error` with the compiler diagnostics and runs no tests |
-| Time limit | 3 s wall clock and 3 s CPU per test |
-| Memory limit | 512 MB for Python/C++ (`ulimit -v`), 256 MB heap for Node.js (`--max-old-space-size`) and Java (`-Xmx`); no `ulimit -v` for JVM/Node since they reserve large virtual address spaces |
-| Output limit | 8 MB of stdout per test |
-| Comparison | Token by token, so trailing spaces, `\r\n` and blank lines are ignored |
-| Verdicts | `accepted`, `wrong_answer`, `compile_error`, `runtime_error`, `time_limit_exceeded`, `memory_limit_exceeded`, `output_limit_exceeded` |
-| `run` mode | Runs only the 3 sample tests, reports all of them |
-| `submit` mode | Compiles (if needed) and runs the full suite, stopping at the first failing test |
-| Details | Input/expected/output/stderr are returned for sample tests and for failing tests; compiler output is returned for `compile_error`; hidden tests that pass do not leak their data |
-
-### API
-
-- `GET /api/config` — problem meta, detected languages, `sampleCount`, `testCount`
-- `POST /api/judge` — body `{ "problemId": "merge-intervals", "language": "python" | "javascript" | "cpp" | "java", "code": "...", "mode": "run" | "submit" }`
-  - Response includes `verdict`, `passed`, `executed`, `total`, `stoppedEarly`, `timeMs`, `results`, and `compileError` when the verdict is `compile_error`
-  - Requests for a language whose toolchain is missing return HTTP 400 with a descriptive message
-
 ## Project layout
 
 ```
-server.js              Zero-dependency HTTP server (static files + /api/config + /api/judge)
+server.js              Zero-dependency HTTP server, auth, cookies, routes, rate limits, static files
+contest.js             Credentials, sessions, contest clock, persistence, events, blocking,
+                       plagiarism detection, leaderboard and admin views
 judge.js               Language toolchains, compile step, subprocess runner, resource limits,
                        output comparison and verdicts
-problems.js            Problem definitions, test cases and the reference solution used to
-                       generate expected outputs for the large tests
-public/index.html      Page markup and the problem statement
-public/styles.css      Dark responsive layout
-public/app.js          Editor behaviour, API calls, results rendering
+problems.js            3 problems: statements, starters per language, 10 tests each, references
+public/index.html      Contestant page (sign-in gate, tabs, editor, overlays)
+public/app.js          Editor, judging UI, anti-cheat listeners, session/contest polling
+public/styles.css      Dark responsive layout shared by both pages
+public/admin.html      Organizer control room markup
+public/admin.js        Organizer dashboard logic and API calls
+public/admin.css       Admin dashboard styles
 scripts/install-jdk.sh Downloads a Temurin JDK into .tools/jdk when no system Java exists
-test/judge.test.js     node:test end-to-end suite for the judge and server
+test/judge.test.js     node:test end-to-end suite for the judge (authenticated, active contest)
+test/contest.test.js   node:test suite for contest core, auth, anti-cheat, API, persistence
+data/                  Runtime state (git-ignored; created automatically)
 ```
 
 `.tools/jdk` (created by `npm run setup:jdk`) is machine-local and git-ignored.
 
 ## Adding another problem
 
-1. Add an entry to `problems` in `problems.js` with `id`, `title`, `difficulty`, and a `tests`
-   array of `{ name, sample, input, expected }`.
-2. Add its statement to `public/index.html` (the page currently renders the first problem in the
-   list, and `/api/config` returns its metadata).
+1. Add an entry to `problems` in `problems.js` with `id`, `title`, `difficulty`, `statement`
+   (`intro`, `input`, `output`, `examples`, `constraints`), `starters` for each language, and a
+   `tests` array of `{ name, sample, input, expected }`.
+2. It automatically appears as a new problem tab for contestants and in `/api/config`'s `problems`
+   metadata. The contestant page renders the statement from `statement`.
 
 ## Notes and limitations
 
-- This is a **local practice judge**, not a hardened sandbox. It limits CPU, memory, time and
-  output, but submitted code runs as your user with your filesystem access. Don't expose the
-  server to untrusted users on a network.
-- Resource limits are applied through `bash`'s `ulimit` and process groups, so the server expects a
-  Linux/POSIX environment with `bash`, `python3` and `node` on `PATH`. C++ additionally needs
-  `g++`; Java needs a JDK (see [Java toolchain](#java-toolchain)). Languages whose toolchain is
-  missing are hidden from the UI and rejected by the API with HTTP 400.
-- Java is run with `-Xmx256m` and no `ulimit -v` because the JVM reserves large virtual address
-  spaces; Node.js is handled the same way. Python and C++ get a hard `ulimit -v` of 512 MB.
+- This is a **local contest judge**, not a hardened sandbox. It limits CPU, memory, time and output,
+  but submitted code runs as your server user with your filesystem access. Only expose it to your
+  finalists on a trusted network.
+- Anti-cheat runs in the browser and is deterrence + logging, not a security boundary: a determined
+  contestant could disable JavaScript, so review the activity log and plagiarism alerts. The server
+  does enforce auth, contest windows, locked codes, rate limits, one-device sessions and hidden
+  tests.
+- Resource limits use `bash`'s `ulimit` and process groups, so the server expects a Linux/POSIX
+  environment with `bash`, `python3` and `node` on `PATH`. C++ additionally needs `g++`; Java needs
+  a JDK.
+- Java is run with `-Xmx256m` and no `ulimit -v`; Node.js is handled the same way. Python and C++
+  get a hard `ulimit -v` of 512 MB.
 - Detected toolchains are cached at server start; restart the server after installing `g++` or a
   JDK.
 - Hidden tests are generated deterministically (seeded PRNG) at startup, so results are identical

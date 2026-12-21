@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeTrack — Organizer</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body class="admin-body">
+  <header class="topbar admin-topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">CT</span>
+      <span class="brand-name">CodeTrackPRO</span>
+      <span class="brand-sub">Organizer</span>
+    </div>
+    <div class="topbar-meta">
+      <span class="phase-pill" id="admin-status-pill" hidden>—</span>
+      <span class="timer" id="admin-clock" hidden>--:--:--</span>
+      <button id="admin-refresh-btn" class="btn btn-ghost btn-sm" type="button" hidden>Refresh</button>
+      <button id="admin-logout-btn" class="btn btn-ghost btn-sm" type="button" hidden>Sign out</button>
+      <span class="topbar-hint" id="admin-topbar-hint">Contest control room</span>
+    </div>
+  </header>
+
+  <section class="gate" id="admin-login-view" hidden>
+    <div class="gate-card">
+      <div class="gate-logo" aria-hidden="true">CT</div>
+      <h1>Organizer sign in</h1>
+      <p class="gate-sub">Sign in with the organizer account to run the contest.</p>
+      <form id="admin-login-form" class="gate-form" autocomplete="off" novalidate>
+        <label class="field">
+          <span class="field-label">Email</span>
+          <input id="admin-email" name="email" type="email" autocomplete="username" placeholder="organizer@example.com" required>
+        </label>
+        <label class="field">
+          <span class="field-label">Password</span>
+          <input id="admin-password" name="password" type="password" autocomplete="current-password" placeholder="Password" required>
+        </label>
+        <button id="admin-login-submit" class="btn btn-primary btn-block" type="submit">Sign in</button>
+        <p class="form-error" id="admin-login-error" role="alert" hidden></p>
+      </form>
+      <div class="gate-foot">
+        <a class="link" href="/">← Contestant sign-in</a>
+      </div>
+    </div>
+  </section>
+
+  <main class="admin-shell" id="admin-dashboard" hidden>
+    <div class="admin-msg" id="admin-msg" role="status" hidden></div>
+
+    <section class="admin-grid">
+      <article class="card">
+        <div class="card-head">
+          <h2>Contest control</h2>
+          <span class="phase-pill" id="contest-state-pill">—</span>
+        </div>
+        <p class="card-note" id="contest-window">Not scheduled</p>
+        <div class="form-grid">
+          <label class="field">
+            <span class="field-label">Start time (local)</span>
+            <input id="schedule-start" type="datetime-local">
+          </label>
+          <label class="field">
+            <span class="field-label">Duration (minutes)</span>
+            <input id="schedule-duration" type="number" min="1" max="1440" step="1" value="90">
+          </label>
+        </div>
+        <div class="btn-row">
+          <button id="schedule-btn" class="btn btn-secondary" type="button">Save schedule</button>
+          <button id="start-now-btn" class="btn btn-primary" type="button">Start now</button>
+          <button id="end-now-btn" class="btn btn-danger" type="button">End now</button>
+        </div>
+        <div class="form-grid form-grid-3">
+          <label class="field">
+            <span class="field-label">Extend by (minutes)</span>
+            <input id="extend-minutes" type="number" min="1" max="600" step="1" value="15">
+          </label>
+          <div class="field field-btn">
+            <span class="field-label">&nbsp;</span>
+            <button id="extend-btn" class="btn btn-secondary" type="button">Extend contest</button>
+          </div>
+          <div class="field field-btn">
+            <span class="field-label">&nbsp;</span>
+            <button id="reset-btn" class="btn btn-danger" type="button">Reset contest</button>
+          </div>
+        </div>
+        <p class="card-hint">
+          Scheduling a start time in the past starts the contest immediately; the clock still ends at
+          start + duration. Scheduled starts happen automatically. Reset deletes all submissions,
+          violations, alerts and locks, and signs every contestant out.
+        </p>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2>Anti-cheat policy</h2>
+        </div>
+        <div class="check-list">
+          <label class="check-row">
+            <input id="setting-fullscreen" type="checkbox">
+            <span>
+              <strong>Require fullscreen</strong>
+              <small>Contestants must stay in fullscreen. Leaving fullscreen locks the screen until it is restored, and is recorded.</small>
+            </span>
+          </label>
+          <label class="check-row">
+            <input id="setting-paste" type="checkbox">
+            <span>
+              <strong>Block paste and clipboard</strong>
+              <small>When enabled, paste, copy, cut, drag-drop and right-click are blocked in the contestant workspace and reported.</small>
+            </span>
+          </label>
+          <label class="check-row">
+            <input id="setting-device" type="checkbox">
+            <span>
+              <strong>One device per access code</strong>
+              <small>A code cannot sign in on a second browser until you reset its session below.</small>
+            </span>
+          </label>
+        </div>
+        <div class="btn-row">
+          <button id="settings-save-btn" class="btn btn-secondary" type="button">Save policy</button>
+        </div>
+        <p class="card-hint">
+          Tab switches, window blur, devtools shortcuts, screenshot keys, second tabs and fullscreen
+          exits are always recorded in the activity log. The toggles control clipboard/right-click
+          blocking, the fullscreen lock and the one-device session lock.
+        </p>
+      </article>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Leaderboard</h2>
+        <span class="card-sub">Solved first, then ICPC penalty (20 min per wrong submit before acceptance)</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Finalist</th>
+              <th>Solved</th>
+              <th>Penalty</th>
+              <th>Last accepted</th>
+              <th>Submits</th>
+              <th>Flags</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Contestants</h2>
+        <span class="card-sub">10 hardcoded access codes · keys are locked to one active browser session</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Finalist</th>
+              <th>Access code</th>
+              <th>Session</th>
+              <th>Last IP / device</th>
+              <th>Submit / runs</th>
+              <th>Solved</th>
+              <th>Flags</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="contestants-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Plagiarism alerts</h2>
+        <span class="card-sub">Token-shingle similarity ≥ 85% on the same problem and language</span>
+      </div>
+      <div id="alerts-list" class="alert-list"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Submissions</h2>
+        <span class="card-sub">Newest first · latest 300</span>
+      </div>
+      <div class="table-wrap table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Finalist</th>
+              <th>Problem</th>
+              <th>Language</th>
+              <th>Mode</th>
+              <th>Verdict</th>
+              <th>Passed</th>
+              <th>Time</th>
+              <th>Code</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="submissions-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Activity &amp; violation log</h2>
+        <span class="card-sub">Newest first · latest 400 events</span>
+      </div>
+      <div class="table-wrap table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Who</th>
+              <th>Type</th>
+              <th>Detail</th>
+              <th>IP / device</th>
+            </tr>
+          </thead>
+          <tbody id="events-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div class="lock-overlay" id="submission-modal" hidden>
+    <div class="lock-card submission-modal-card" role="dialog" aria-modal="true" aria-labelledby="submission-modal-title">
+      <div class="card-head">
+        <h2 id="submission-modal-title">Submission</h2>
+        <button id="submission-modal-close" class="btn btn-ghost btn-sm" type="button">Close</button>
+      </div>
+      <p class="card-note" id="submission-modal-meta"></p>
+      <pre class="code-view" id="submission-modal-code"></pre>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="admin-toast-stack" aria-live="polite"></div>
+
+  <script src="/admin.js"></script>
+</body>
+</html>
