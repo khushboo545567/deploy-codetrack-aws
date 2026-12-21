@@ -1,0 +1,16 @@
+services:
+  codetrack:
+    build: .
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:exec,size=256m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1500m
+    cpus: 1.5
+    pids_limit: 256
