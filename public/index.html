@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeTrack — Merge Intervals</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">CT</span>
+      <span class="brand-name">CodeTrack</span>
+    </div>
+    <div class="topbar-meta">
+      <span class="pill"><span class="pill-dot" aria-hidden="true"></span>Local judge</span>
+      <span class="topbar-hint">Python · JavaScript · C++ · Java</span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Problem pane -->
+    <section class="pane pane-problem" aria-label="Problem statement">
+      <div class="problem-scroll">
+        <div class="problem-head">
+          <h1>Merge Intervals</h1>
+          <span class="badge badge-medium">Medium</span>
+        </div>
+
+        <p class="problem-desc">
+          Given <code>n</code> closed intervals <code>[l<sub>i</sub>, r<sub>i</sub>]</code> on the
+          number line, merge every pair of overlapping or touching intervals and print the resulting
+          list of disjoint intervals in increasing order of their starting point.
+        </p>
+        <p class="problem-desc">
+          Two intervals overlap or touch when the start of the later one is less than or equal to the
+          end of the earlier one. For example, <code>[1, 3]</code> and <code>[3, 5]</code> merge into
+          <code>[1, 5]</code>, while <code>[1, 3]</code> and <code>[4, 5]</code> stay separate.
+        </p>
+
+        <h2>Input</h2>
+        <ul class="spec-list">
+          <li>The first line contains a single integer <code>n</code> — the number of intervals.</li>
+          <li>
+            Each of the next <code>n</code> lines contains two integers <code>l<sub>i</sub></code> and
+            <code>r<sub>i</sub></code>, the endpoints of the <code>i</code>-th interval.
+          </li>
+        </ul>
+
+        <h2>Output</h2>
+        <ul class="spec-list">
+          <li>On the first line, print a single integer <code>m</code> — the number of intervals after merging.</li>
+          <li>
+            Each of the next <code>m</code> lines must contain two integers
+            <code>L<sub>j</sub></code> and <code>R<sub>j</sub></code> separated by a single space:
+            the <code>j</code>-th merged interval.
+          </li>
+          <li>The merged intervals must be printed in strictly increasing order of their start point.</li>
+        </ul>
+
+        <h2>Examples</h2>
+
+        <div class="example">
+          <div class="example-title">Example 1</div>
+          <div class="example-grid">
+            <div>
+              <div class="code-label">Input</div>
+              <pre>4
+1 3
+2 6
+8 10
+15 18</pre>
+            </div>
+            <div>
+              <div class="code-label">Output</div>
+              <pre>3
+1 6
+8 10
+15 18</pre>
+            </div>
+          </div>
+          <p class="example-note">
+            <code>[1, 3]</code> and <code>[2, 6]</code> merge into <code>[1, 6]</code>; the other two
+            intervals do not overlap with anything.
+          </p>
+        </div>
+
+        <div class="example">
+          <div class="example-title">Example 2</div>
+          <div class="example-grid">
+            <div>
+              <div class="code-label">Input</div>
+              <pre>2
+1 4
+4 5</pre>
+            </div>
+            <div>
+              <div class="code-label">Output</div>
+              <pre>1
+1 5</pre>
+            </div>
+          </div>
+          <p class="example-note">Touching intervals are merged.</p>
+        </div>
+
+        <div class="example">
+          <div class="example-title">Example 3</div>
+          <div class="example-grid">
+            <div>
+              <div class="code-label">Input</div>
+              <pre>1
+-4 7</pre>
+            </div>
+            <div>
+              <div class="code-label">Output</div>
+              <pre>1
+-4 7</pre>
+            </div>
+          </div>
+          <p class="example-note">A single interval is already merged. Endpoints can be negative.</p>
+        </div>
+
+        <h2>Constraints</h2>
+        <ul class="spec-list">
+          <li><code>1 ≤ n ≤ 2 × 10<sup>5</sup></code></li>
+          <li><code>−10<sup>9</sup> ≤ l<sub>i</sub> ≤ r<sub>i</sub> ≤ 10<sup>9</sup></code></li>
+          <li>The intervals are given in arbitrary order and may touch, be nested, or coincide.</li>
+          <li>An <code>O(n log n)</code> solution is expected to pass every test.</li>
+        </ul>
+
+        <div class="note">
+          <strong>How judging works.</strong> Your program must read from standard input and write to
+          standard output. <em>Run samples</em> checks the three examples above; <em>Submit</em> runs
+          the full suite (including hidden tests) and stops at the first failure. Output is compared
+          token by token, so extra spaces or blank lines are ignored. C++ and Java are compiled once
+          per submission. Limits per test: 3&nbsp;seconds, 8&nbsp;MB of output, and 256&nbsp;MB heap
+          for Node.js/Java or 512&nbsp;MB for Python/C++.
+        </div>
+      </div>
+    </section>
+
+    <!-- Editor + results pane -->
+    <section class="pane pane-work" aria-label="Code editor and results">
+      <div class="editor-toolbar">
+        <label class="lang-picker">
+          <span class="sr-only">Language</span>
+          <select id="language-select" aria-label="Programming language"></select>
+        </label>
+        <div class="toolbar-spacer"></div>
+        <button id="reset-btn" class="btn btn-ghost" type="button" title="Restore the starter template for this language">Reset</button>
+        <button id="run-btn" class="btn btn-secondary" type="button" title="Run against the sample tests (Ctrl/Cmd + Enter)">
+          <span class="btn-spinner" aria-hidden="true"></span>
+          <span class="btn-label">Run samples</span>
+        </button>
+        <button id="submit-btn" class="btn btn-primary" type="button" title="Judge against all tests">
+          <span class="btn-spinner" aria-hidden="true"></span>
+          <span class="btn-label">Submit</span>
+        </button>
+      </div>
+
+      <div class="editor-wrap">
+        <div class="line-numbers" id="line-numbers" aria-hidden="true">1</div>
+        <textarea
+          id="code-editor"
+          class="code-editor"
+          spellcheck="false"
+          autocapitalize="off"
+          autocomplete="off"
+          autocorrect="off"
+          wrap="off"
+          aria-label="Code editor"
+        ></textarea>
+      </div>
+
+      <div class="results" id="results" aria-live="polite">
+        <!-- rendered by app.js -->
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "code-track",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CodeTrack — a local coding-practice page with a problem statement, code editor, test cases and a sandboxed judge.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/",
+    "setup:jdk": "bash scripts/install-jdk.sh"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
