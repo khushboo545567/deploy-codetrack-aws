@@ -14,3 +14,12 @@ services:
     mem_limit: 1500m
     cpus: 1.5
     pids_limit: 256
+    environment:
+      CODETRACK_DATA_DIR: /app/data
+    volumes:
+      # Persistent contest state (state.json) and hashed sessions (sessions.json).
+      # Required because the container root filesystem is read-only.
+      - codetrack-data:/app/data
+
+volumes:
+  codetrack-data:

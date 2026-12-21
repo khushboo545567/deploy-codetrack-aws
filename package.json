@@ -2,11 +2,11 @@
   "name": "code-track",
   "version": "1.0.0",
   "private": true,
-  "description": "CodeTrack — a local coding-practice page with a problem statement, code editor, test cases and a sandboxed judge.",
+  "description": "CodeTrack — a local coding-contest platform with 3 problems, timed contest control, an organizer panel and anti-cheat logging.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/judge.test.js",
+    "test": "node --test test/judge.test.js && node --test test/contest.test.js",
     "setup:jdk": "bash scripts/install-jdk.sh"
   },
   "engines": {

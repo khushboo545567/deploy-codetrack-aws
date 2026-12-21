@@ -2,8 +2,12 @@
 
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 
 const { createAppServer } = require('../server');
+const { ADMIN_EMAIL, ADMIN_PASSWORD, CONTESTANT_DEFS } = require('../contest');
 const { availableLanguages } = require('../judge');
 
 function hasLanguage(id) {
@@ -145,11 +149,44 @@ public class Main {
 
 let server;
 let baseUrl;
+let dataDir;
+let contestantCookie;
+let adminCookie;
+
+function cookieFrom(response) {
+  const header = response.headers.get('set-cookie');
+  assert.ok(header, 'expected a Set-Cookie header');
+  return header.split(';')[0];
+}
 
 before(async () => {
-  server = createAppServer();
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codetrack-judge-'));
+  server = createAppServer({ dataDir, cooldowns: { runMs: 0, submitMs: 0 } });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  const login = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: CONTESTANT_DEFS[0].code }),
+  });
+  assert.equal(login.status, 200);
+  contestantCookie = cookieFrom(login);
+
+  const adminLogin = await fetch(`${baseUrl}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD }),
+  });
+  assert.equal(adminLogin.status, 200);
+  adminCookie = cookieFrom(adminLogin);
+
+  const startContest = await fetch(`${baseUrl}/api/admin/contest/start`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+    body: JSON.stringify({ durationMinutes: 90 }),
+  });
+  assert.equal(startContest.status, 200);
 });
 
 after(async () => {
@@ -158,12 +195,13 @@ after(async () => {
     // fetch() keeps connections alive; drop them so the server can close.
     if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
   });
+  fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
 async function postJudge(body) {
   const response = await fetch(`${baseUrl}/api/judge`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Cookie: contestantCookie },
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
   const json = await response.json();
@@ -472,9 +510,17 @@ test('static files are served and path traversal is blocked', async () => {
   assert.equal(page.status, 200);
   assert.match(page.headers.get('content-type'), /text\/html/);
   const html = await page.text();
-  assert.match(html, /Merge Intervals/);
+  assert.match(html, /CodeTrack/);
+  assert.match(html, /id="access-code"/);
   assert.match(html, /id="code-editor"/);
   assert.match(html, /id="submit-btn"/);
+
+  const adminPage = await fetch(`${baseUrl}/admin`);
+  assert.equal(adminPage.status, 200);
+  assert.match(adminPage.headers.get('content-type'), /text\/html/);
+  const adminHtml = await adminPage.text();
+  assert.match(adminHtml, /id="admin-login-form"/);
+  assert.match(adminHtml, /id="schedule-start"/);
 
   const app = await fetch(`${baseUrl}/app.js`);
   assert.equal(app.status, 200);
