@@ -16,8 +16,16 @@ jobs:
 
   deploy:
     needs: test
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - run: docker compose -p code_track up -d --build
-      - run: curl --fail --retry 10 --retry-delay 3 --retry-all-errors http://localhost:3000/api/config
+      - name: Deploy over SSH
+        env:
+          KEY: ${{ secrets.EC2_SSH_KEY }}
+          HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+          HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "$KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          echo "$HOSTS" > ~/.ssh/known_hosts
+          ssh ubuntu@"$HOST" 'cd ~/code_track && git pull --ff-only && sudo docker compose up -d --build'
