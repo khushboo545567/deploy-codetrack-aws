@@ -1,8 +1,8 @@
 services:
   codetrack:
     build: .
-    ports:
-      - "3000:3000"
+    expose:
+      - "3000"
     restart: unless-stopped
     init: true
     read_only: true
@@ -14,12 +14,20 @@ services:
     mem_limit: 1500m
     cpus: 1.5
     pids_limit: 256
-    environment:
-      CODETRACK_DATA_DIR: /app/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
     volumes:
-      # Persistent contest state (state.json) and hashed sessions (sessions.json).
-      # Required because the container root filesystem is read-only.
-      - codetrack-data:/app/data
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - codetrack
 
 volumes:
-  codetrack-data:
+  caddy_data:
+  caddy_config:

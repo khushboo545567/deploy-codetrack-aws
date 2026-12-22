@@ -1,0 +1,3 @@
+codetrack.duckdns.org {
+    reverse_proxy codetrack:3000
+}
