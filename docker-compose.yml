@@ -8,6 +8,8 @@ services:
     read_only: true
     tmpfs:
       - /tmp:exec,size=256m
+    volumes:
+      - codetrack_data:/app/data
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -29,5 +31,6 @@ services:
       - codetrack
 
 volumes:
+  codetrack_data:
   caddy_data:
   caddy_config:
