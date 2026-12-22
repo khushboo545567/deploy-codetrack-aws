@@ -62,7 +62,8 @@ Sign-in normalizes codes: case is ignored and dashes/spaces are optional
 2. **Finalists sign in** at `/` with their access code. Before the contest starts, between schedule
    and start, and after it ends, the workspace is locked behind an overlay showing the countdown.
    When the contest starts, the overlay unlocks automatically.
-3. **The workspace** has three problem tabs (Merge Intervals, Balanced Brackets, Grid Escape),
+3. **The workspace** has three problem tabs (Count Dominant Elements, Assign Umbrella on Rainy Days,
+   Number of Operations to Make Network Connected),
    rendered statements, four languages (Python 3, JavaScript/Node.js, C++17, Java), and Run samples /
    Submit buttons. Code is saved per finalist, problem and language in `localStorage`.
 4. **Scoring** uses an ICPC-style leaderboard: most problems solved first, then lowest penalty
@@ -76,13 +77,14 @@ Sign-in normalizes codes: case is ignored and dashes/spaces are optional
 
 | # | Title | Difficulty | Summary |
 | --- | --- | --- | --- |
-| 1 | Merge Intervals | Medium | Merge overlapping/touching closed intervals and print them in order |
-| 2 | Balanced Brackets | Easy | Print `YES`/`NO` for whether `()[]{}` brackets are balanced |
-| 3 | Grid Escape | Hard | Shortest 4-directional path from `S` to `E` in a grid with walls, or `-1` |
+| 1 | Count Dominant Elements | Easy | Count elements greater than or equal to the average of their immediate neighbors |
+| 2 | Assign Umbrella on Rainy Days | Easy | Simulate who receives the shared umbrella each day (`Alice`, `Bob`, or `None`) |
+| 3 | Number of Operations to Make Network Connected | Medium | Minimum cable moves to connect `n` computers using union-find, or `-1` |
 
-Each problem has 10 tests: 3 public samples and 7 hidden tests (including large performance tests,
-e.g. 50,000-character bracket strings and 300×300 grids). Passing hidden tests never leak their
-inputs or expected outputs; failing tests reveal details to help debugging.
+Each problem has 20 tests: 3 public samples for problems 1 and 3 (2 for problem 2) and hidden tests
+covering edge cases plus large performance cases (e.g. 100,000-computer networks with 100,000
+cables). Passing hidden tests never leak their inputs or expected outputs; failing tests reveal
+details to help debugging.
 
 ## Anti-cheating suite
 
@@ -144,8 +146,8 @@ logs `session_replaced`.
 
 Public:
 
-- `GET /api/config` — first problem (`merge-intervals`) meta, `problems` metadata, detected
-  `languages`, `sampleCount` (3), `testCount` (10)
+- `GET /api/config` — first problem (`count-dominant-elements`) meta, `problems` metadata, detected
+  `languages`, `sampleCount` (3), `testCount` (20)
 - `POST /api/auth/login` — body `{ "code": "CT-..." }`; sets session cookie
 - `POST /api/auth/logout`
 - `POST /api/admin/login` — body `{ "email", "password" }`; sets admin session cookie
@@ -227,7 +229,7 @@ contest.js             Credentials, sessions, contest clock, persistence, events
                        plagiarism detection, leaderboard and admin views
 judge.js               Language toolchains, compile step, subprocess runner, resource limits,
                        output comparison and verdicts
-problems.js            3 problems: statements, starters per language, 10 tests each, references
+problems.js            3 problems: statements, starters per language, 20 tests each, references
 public/index.html      Contestant page (sign-in gate, tabs, editor, overlays)
 public/app.js          Editor, judging UI, anti-cheat listeners, session/contest polling
 public/styles.css      Dark responsive layout shared by both pages

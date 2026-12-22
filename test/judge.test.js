@@ -10,65 +10,144 @@ const { createAppServer } = require('../server');
 const { ADMIN_EMAIL, ADMIN_PASSWORD, CONTESTANT_DEFS } = require('../contest');
 const { availableLanguages } = require('../judge');
 
+const FIRST_PROBLEM = 'count-dominant-elements';
+const SECOND_PROBLEM = 'assign-umbrella';
+const THIRD_PROBLEM = 'make-network-connected';
+const PROBLEM_IDS = [FIRST_PROBLEM, SECOND_PROBLEM, THIRD_PROBLEM];
+const TOTAL_TESTS = 20;
+
 function hasLanguage(id) {
   return availableLanguages().some((language) => language.id === id);
 }
 
-const PYTHON_CORRECT = `import sys
+const DOMINANT_PY = `import sys
 
 
 def solve():
     data = sys.stdin.buffer.read().split()
     n = int(data[0])
-    intervals = []
+    nums = list(map(int, data[1:1 + n]))
+    if n == 1:
+        print(1)
+        return
+    answer = 0
     for i in range(n):
-        intervals.append((int(data[1 + 2 * i]), int(data[2 + 2 * i])))
-    intervals.sort()
-    merged = []
-    for l, r in intervals:
-        if merged and l <= merged[-1][1]:
-            if r > merged[-1][1]:
-                merged[-1][1] = r
-        else:
-            merged.append([l, r])
-    out = [str(len(merged))]
-    out.extend(f"{l} {r}" for l, r in merged)
-    sys.stdout.write("\\n".join(out) + "\\n")
+        if i == 0:
+            if nums[0] >= nums[1]:
+                answer += 1
+        elif i == n - 1:
+            if nums[n - 1] >= nums[n - 2]:
+                answer += 1
+        elif 2 * nums[i] >= nums[i - 1] + nums[i + 1]:
+            answer += 1
+    print(answer)
 
 
 if __name__ == "__main__":
     solve()
 `;
 
-const JS_CORRECT = `'use strict';
+const UMBRELLA_PY = `import sys
+
+
+def solve():
+    data = sys.stdin.buffer.read().split()
+    n = int(data[0])
+    rain = list(map(int, data[1:1 + n]))
+    alice_count = 0
+    bob_count = 0
+    answer = []
+    for i in range(n):
+        alice_needs = i < n - 1 and rain[i] == 1 and rain[i + 1] == 1
+        bob_needs = rain[i] == 1
+        if alice_needs and bob_needs:
+            if alice_count <= bob_count:
+                answer.append("Alice")
+                alice_count += 1
+            else:
+                answer.append("Bob")
+                bob_count += 1
+        elif alice_needs:
+            answer.append("Alice")
+            alice_count += 1
+        elif bob_needs:
+            answer.append("Bob")
+            bob_count += 1
+        else:
+            answer.append("None")
+    print(" ".join(answer))
+
+
+if __name__ == "__main__":
+    solve()
+`;
+
+const NETWORK_PY = `import sys
+
+
+def solve():
+    data = sys.stdin.buffer.read().split()
+    n = int(data[0])
+    m = int(data[1])
+    if m < n - 1:
+        print(-1)
+        return
+    parent = list(range(n))
+    size = [1] * n
+    components = n
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for i in range(m):
+        a = int(data[2 + 2 * i])
+        b = int(data[3 + 2 * i])
+        ra = find(a)
+        rb = find(b)
+        if ra != rb:
+            if size[ra] < size[rb]:
+                ra, rb = rb, ra
+            parent[rb] = ra
+            size[ra] += size[rb]
+            components -= 1
+    print(components - 1)
+
+
+if __name__ == "__main__":
+    solve()
+`;
+
+const DOMINANT_JS = `'use strict';
 const fs = require('fs');
 
 function solve() {
-  const data = fs.readFileSync(0, 'utf8').trim().split(/\\s+/);
-  const n = Number(data[0]);
-  const intervals = [];
-  for (let i = 0; i < n; i += 1) {
-    intervals.push([Number(data[1 + 2 * i]), Number(data[2 + 2 * i])]);
+  const data = fs.readFileSync(0, 'utf8').trim().split(/\\s+/).map(Number);
+  const n = data[0];
+  const nums = data.slice(1, 1 + n);
+  if (n === 1) {
+    console.log(1);
+    return;
   }
-  intervals.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const merged = [];
-  for (const [l, r] of intervals) {
-    const last = merged[merged.length - 1];
-    if (last && l <= last[1]) {
-      if (r > last[1]) last[1] = r;
-    } else {
-      merged.push([l, r]);
+  let answer = 0;
+  for (let i = 0; i < n; i += 1) {
+    if (i === 0) {
+      if (nums[0] >= nums[1]) answer += 1;
+    } else if (i === n - 1) {
+      if (nums[n - 1] >= nums[n - 2]) answer += 1;
+    } else if (2 * nums[i] >= nums[i - 1] + nums[i + 1]) {
+      answer += 1;
     }
   }
-  let out = String(merged.length);
-  for (const [l, r] of merged) out += \`\\n\${l} \${r}\`;
-  process.stdout.write(out + '\\n');
+  console.log(answer);
 }
 
 solve();
 `;
 
-const CPP_CORRECT = `#include <bits/stdc++.h>
+const DOMINANT_CPP = `#include <bits/stdc++.h>
 using namespace std;
 
 int main() {
@@ -77,72 +156,50 @@ int main() {
 
     int n;
     if (!(cin >> n)) return 0;
-    vector<pair<long long, long long>> intervals(n);
-    for (int i = 0; i < n; i++) {
-        cin >> intervals[i].first >> intervals[i].second;
+    vector<int> nums(n);
+    for (int &x : nums) cin >> x;
+    if (n == 1) {
+        cout << 1 << '\\n';
+        return 0;
     }
-    sort(intervals.begin(), intervals.end());
-
-    vector<pair<long long, long long>> merged;
-    for (auto [l, r] : intervals) {
-        if (!merged.empty() && l <= merged.back().second) {
-            merged.back().second = max(merged.back().second, r);
-        } else {
-            merged.push_back({l, r});
+    int answer = 0;
+    for (int i = 0; i < n; i++) {
+        if (i == 0) {
+            if (nums[0] >= nums[1]) answer++;
+        } else if (i == n - 1) {
+            if (nums[n - 1] >= nums[n - 2]) answer++;
+        } else if (2 * nums[i] >= nums[i - 1] + nums[i + 1]) {
+            answer++;
         }
     }
-
-    cout << merged.size() << '\\n';
-    for (auto [l, r] : merged) cout << l << ' ' << r << '\\n';
+    cout << answer << '\\n';
     return 0;
 }
 `;
 
-const JAVA_CORRECT = `import java.io.*;
-import java.util.*;
+const DOMINANT_JAVA = `import java.util.*;
 
 public class Main {
-    public static void main(String[] args) throws IOException {
-        BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
-        StringBuilder sb = new StringBuilder();
-
-        int n = -1;
-        String line;
-        while (n < 0 && (line = in.readLine()) != null) {
-            line = line.trim();
-            if (!line.isEmpty()) n = Integer.parseInt(line);
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        int n = sc.nextInt();
+        int[] nums = new int[n];
+        for (int i = 0; i < n; i++) nums[i] = sc.nextInt();
+        if (n == 1) {
+            System.out.println(1);
+            return;
         }
-
-        long[][] intervals = new long[n][2];
-        int count = 0;
-        while (count < n && (line = in.readLine()) != null) {
-            line = line.trim();
-            if (line.isEmpty()) continue;
-            StringTokenizer st = new StringTokenizer(line);
-            intervals[count][0] = Long.parseLong(st.nextToken());
-            intervals[count][1] = Long.parseLong(st.nextToken());
-            count++;
-        }
-
-        Arrays.sort(intervals, (a, b) -> a[0] != b[0] ? Long.compare(a[0], b[0]) : Long.compare(a[1], b[1]));
-
-        long[][] merged = new long[n][2];
-        int m = 0;
-        for (long[] iv : intervals) {
-            if (m > 0 && iv[0] <= merged[m - 1][1]) {
-                if (iv[1] > merged[m - 1][1]) merged[m - 1][1] = iv[1];
-            } else {
-                merged[m][0] = iv[0];
-                merged[m][1] = iv[1];
-                m++;
+        int answer = 0;
+        for (int i = 0; i < n; i++) {
+            if (i == 0) {
+                if (nums[0] >= nums[1]) answer++;
+            } else if (i == n - 1) {
+                if (nums[n - 1] >= nums[n - 2]) answer++;
+            } else if (2 * nums[i] >= nums[i - 1] + nums[i + 1]) {
+                answer++;
             }
         }
-
-        sb.append(m).append('\\n');
-        for (int i = 0; i < m; i++) {
-            sb.append(merged[i][0]).append(' ').append(merged[i][1]).append('\\n');
-        }
-        System.out.print(sb);
+        System.out.println(answer);
     }
 }
 `;
@@ -208,13 +265,38 @@ async function postJudge(body) {
   return { status: response.status, json };
 }
 
-test('config endpoint exposes problem, languages and test counts', async () => {
+function assertAcceptedOnAllTests(json, sampleCount) {
+  const hiddenCount = TOTAL_TESTS - sampleCount;
+  assert.equal(json.verdict, 'accepted');
+  assert.equal(json.passed, TOTAL_TESTS);
+  assert.equal(json.executed, TOTAL_TESTS);
+  assert.equal(json.total, TOTAL_TESTS);
+  assert.equal(json.stoppedEarly, false);
+  assert.equal(json.results.length, TOTAL_TESTS);
+  const hiddenPassed = json.results.filter((r) => !r.sample);
+  assert.equal(hiddenPassed.length, hiddenCount);
+  for (const r of hiddenPassed) {
+    assert.equal(r.status, 'accepted');
+    assert.equal(r.input, undefined);
+    assert.equal(r.expected, undefined);
+  }
+  const samples = json.results.filter((r) => r.sample);
+  assert.equal(samples.length, sampleCount);
+  assert.ok(samples.every((r) => typeof r.input === 'string' && typeof r.expected === 'string'));
+}
+
+test('config endpoint exposes the three new problems, languages and test counts', async () => {
   const response = await fetch(`${baseUrl}/api/config`);
   assert.equal(response.status, 200);
   const config = await response.json();
-  assert.equal(config.problem.id, 'merge-intervals');
+  assert.equal(config.problem.id, FIRST_PROBLEM);
+  assert.equal(config.problem.title, 'Count Dominant Elements');
   assert.equal(config.sampleCount, 3);
-  assert.equal(config.testCount, 10);
+  assert.equal(config.testCount, TOTAL_TESTS);
+  assert.deepEqual(
+    config.problems.map((p) => p.id),
+    PROBLEM_IDS
+  );
   // Only toolchains that are actually available are advertised, in a stable order.
   assert.deepEqual(
     config.languages.map((l) => l.id),
@@ -227,44 +309,48 @@ test('config endpoint exposes problem, languages and test counts', async () => {
   assert.ok(ids.includes('java') || !hasLanguage('java'));
 });
 
-test('accepts a correct Python solution on all tests', async () => {
+test('accepts a correct Python solution for Count Dominant Elements on all tests', async () => {
   const { status, json } = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: FIRST_PROBLEM,
     language: 'python',
-    code: PYTHON_CORRECT,
+    code: DOMINANT_PY,
     mode: 'submit',
   });
   assert.equal(status, 200);
-  assert.equal(json.verdict, 'accepted');
-  assert.equal(json.passed, 10);
-  assert.equal(json.executed, 10);
-  assert.equal(json.total, 10);
-  assert.equal(json.stoppedEarly, false);
-  assert.equal(json.results.length, 10);
-  // Hidden tests that pass must not leak their inputs in the response.
-  const hiddenPassed = json.results.filter((r) => !r.sample);
-  assert.equal(hiddenPassed.length, 7);
-  for (const r of hiddenPassed) {
-    assert.equal(r.status, 'accepted');
-    assert.equal(r.input, undefined);
-    assert.equal(r.expected, undefined);
-  }
-  const samples = json.results.filter((r) => r.sample);
-  assert.equal(samples.length, 3);
-  assert.ok(samples.every((r) => typeof r.input === 'string' && typeof r.expected === 'string'));
+  assertAcceptedOnAllTests(json, 3);
+});
+
+test('accepts a correct Python solution for Assign Umbrella on all tests', async () => {
+  const { status, json } = await postJudge({
+    problemId: SECOND_PROBLEM,
+    language: 'python',
+    code: UMBRELLA_PY,
+    mode: 'submit',
+  });
+  assert.equal(status, 200);
+  assertAcceptedOnAllTests(json, 2);
+});
+
+test('accepts a correct Python solution for Network Connected on all tests', async () => {
+  const { status, json } = await postJudge({
+    problemId: THIRD_PROBLEM,
+    language: 'python',
+    code: NETWORK_PY,
+    mode: 'submit',
+  });
+  assert.equal(status, 200);
+  assertAcceptedOnAllTests(json, 3);
 });
 
 test('accepts a correct JavaScript solution on all tests', async () => {
   const { status, json } = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: FIRST_PROBLEM,
     language: 'javascript',
-    code: JS_CORRECT,
+    code: DOMINANT_JS,
     mode: 'submit',
   });
   assert.equal(status, 200);
-  assert.equal(json.verdict, 'accepted');
-  assert.equal(json.passed, 10);
-  assert.equal(json.executed, 10);
+  assertAcceptedOnAllTests(json, 3);
 });
 
 test('accepts a correct C++ solution on all tests', async (t) => {
@@ -273,16 +359,13 @@ test('accepts a correct C++ solution on all tests', async (t) => {
     return;
   }
   const { status, json } = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: FIRST_PROBLEM,
     language: 'cpp',
-    code: CPP_CORRECT,
+    code: DOMINANT_CPP,
     mode: 'submit',
   });
   assert.equal(status, 200);
-  assert.equal(json.verdict, 'accepted');
-  assert.equal(json.passed, 10);
-  assert.equal(json.executed, 10);
-  assert.equal(json.total, 10);
+  assertAcceptedOnAllTests(json, 3);
 });
 
 test('C++ compile errors are reported with compiler diagnostics', async (t) => {
@@ -291,7 +374,7 @@ test('C++ compile errors are reported with compiler diagnostics', async (t) => {
     return;
   }
   const { status, json } = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: FIRST_PROBLEM,
     language: 'cpp',
     code: 'int main() { return missing_variable; }\n',
     mode: 'run',
@@ -311,7 +394,7 @@ test('C++ runtime errors (e.g. crash) are reported per test', async (t) => {
     return;
   }
   const { json } = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: FIRST_PROBLEM,
     language: 'cpp',
     code: 'int main() { int *p = nullptr; *p = 42; return 0; }\n',
     mode: 'run',
@@ -326,16 +409,13 @@ test('accepts a correct Java solution on all tests', async (t) => {
     return;
   }
   const { status, json } = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: FIRST_PROBLEM,
     language: 'java',
-    code: JAVA_CORRECT,
+    code: DOMINANT_JAVA,
     mode: 'submit',
   });
   assert.equal(status, 200);
-  assert.equal(json.verdict, 'accepted');
-  assert.equal(json.passed, 10);
-  assert.equal(json.executed, 10);
-  assert.equal(json.total, 10);
+  assertAcceptedOnAllTests(json, 3);
 });
 
 test('Java compile errors are reported with compiler diagnostics', async (t) => {
@@ -344,7 +424,7 @@ test('Java compile errors are reported with compiler diagnostics', async (t) => 
     return;
   }
   const { status, json } = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: FIRST_PROBLEM,
     language: 'java',
     code: 'public class Main { public static void main(String[] args) { int x = "oops"; } }\n',
     mode: 'run',
@@ -362,7 +442,7 @@ test('Java runtime errors are reported with stderr', async (t) => {
     return;
   }
   const { json } = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: FIRST_PROBLEM,
     language: 'java',
     code: 'public class Main { public static void main(String[] args) { throw new RuntimeException("java boom"); } }\n',
     mode: 'run',
@@ -374,9 +454,9 @@ test('Java runtime errors are reported with stderr', async (t) => {
 
 test('run mode only executes the sample tests', async () => {
   const { status, json } = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: FIRST_PROBLEM,
     language: 'python',
-    code: PYTHON_CORRECT,
+    code: DOMINANT_PY,
     mode: 'run',
   });
   assert.equal(status, 200);
@@ -388,30 +468,29 @@ test('run mode only executes the sample tests', async () => {
 });
 
 test('wrong answer is detected, stops on submit, and exposes failing details', async () => {
-  const code = 'print(0)\n';
   const { status, json } = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: FIRST_PROBLEM,
     language: 'python',
-    code,
+    code: 'print(0)\n',
     mode: 'submit',
   });
   assert.equal(status, 200);
   assert.equal(json.verdict, 'wrong_answer');
   assert.equal(json.passed, 0);
   assert.equal(json.executed, 1);
-  assert.equal(json.total, 10);
+  assert.equal(json.total, TOTAL_TESTS);
   assert.equal(json.stoppedEarly, true);
   assert.equal(json.results.length, 1);
   const first = json.results[0];
   assert.equal(first.status, 'wrong_answer');
-  assert.equal(first.input, '4\n1 3\n2 6\n8 10\n15 18\n');
-  assert.equal(first.expected, '3\n1 6\n8 10\n15 18\n');
+  assert.equal(first.input, '3\n1 10 2\n');
+  assert.equal(first.expected, '1\n');
   assert.equal(first.actual, '0\n');
 });
 
 test('run mode reports every failing sample instead of stopping early', async () => {
   const { json } = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: FIRST_PROBLEM,
     language: 'python',
     code: 'print(0)\n',
     mode: 'run',
@@ -427,22 +506,22 @@ test('run mode reports every failing sample instead of stopping early', async ()
 });
 
 test('output comparison ignores whitespace differences', async () => {
-  // Produces Sample 1's answer with messy spacing/newlines, and wrong answers for Samples 2-3.
-  const code = `print("  3  "); print("1   6"); print(""); print("8 10"); print("15 18  ")\n`;
+  // Produces Sample 1's answer for Assign Umbrella with messy spacing,
+  // and a wrong answer for Sample 2.
+  const code = `print("  Alice   Bob ")\nprint("None")\nprint("Alice\\tBob  ")\n`;
   const { json } = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: SECOND_PROBLEM,
     language: 'python',
     code,
     mode: 'run',
   });
   assert.equal(json.results[0].status, 'accepted');
   assert.equal(json.results[1].status, 'wrong_answer');
-  assert.equal(json.results[2].status, 'wrong_answer');
 });
 
 test('runtime errors report stderr', async () => {
   const { json } = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: FIRST_PROBLEM,
     language: 'javascript',
     code: "throw new Error('boom from js');\n",
     mode: 'run',
@@ -455,7 +534,7 @@ test('runtime errors report stderr', async () => {
 
 test('time limit is enforced', async () => {
   const { json } = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: FIRST_PROBLEM,
     language: 'python',
     code: 'while True:\n    pass\n',
     mode: 'submit',
@@ -471,7 +550,7 @@ test('time limit is enforced', async () => {
 
 test('memory limit is enforced for Python', async () => {
   const { json } = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: FIRST_PROBLEM,
     language: 'python',
     code: 'x = [0] * (10 ** 9)\nprint(1)\n',
     mode: 'run',
@@ -483,7 +562,7 @@ test('memory limit is enforced for Python', async () => {
 
 test('invalid submissions are rejected with 400', async () => {
   const badLanguage = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: FIRST_PROBLEM,
     language: 'brainfuck',
     code: 'x',
     mode: 'run',
@@ -492,13 +571,22 @@ test('invalid submissions are rejected with 400', async () => {
   assert.match(badLanguage.json.error, /Unsupported language/);
 
   const emptyCode = await postJudge({
-    problemId: 'merge-intervals',
+    problemId: FIRST_PROBLEM,
     language: 'python',
     code: '   \n',
     mode: 'run',
   });
   assert.equal(emptyCode.status, 400);
   assert.match(emptyCode.json.error, /non-empty/);
+
+  const badProblem = await postJudge({
+    problemId: 'merge-intervals',
+    language: 'python',
+    code: 'print(1)',
+    mode: 'run',
+  });
+  assert.equal(badProblem.status, 400);
+  assert.match(badProblem.json.error, /Unknown problem/);
 
   const badJson = await postJudge('{not json');
   assert.equal(badJson.status, 400);

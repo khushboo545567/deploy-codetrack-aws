@@ -10,22 +10,35 @@ const { createAppServer } = require('../server');
 const contest = require('../contest');
 const { CONTESTANT_DEFS, ADMIN_EMAIL, ADMIN_PASSWORD, SESSION_COOKIE } = contest;
 
-const BALANCED_PY = `import sys
+const UMBRELLA_PY = `import sys
 
 
 def solve():
-    s = sys.stdin.buffer.read().strip().decode()
-    pairs = {')': '(', ']': '[', '}': '{'}
-    stack = []
-    for ch in s:
-        if ch in '([{':
-            stack.append(ch)
+    data = sys.stdin.buffer.read().split()
+    n = int(data[0])
+    rain = list(map(int, data[1:1 + n]))
+    alice_count = 0
+    bob_count = 0
+    answer = []
+    for i in range(n):
+        alice_needs = i < n - 1 and rain[i] == 1 and rain[i + 1] == 1
+        bob_needs = rain[i] == 1
+        if alice_needs and bob_needs:
+            if alice_count <= bob_count:
+                answer.append("Alice")
+                alice_count += 1
+            else:
+                answer.append("Bob")
+                bob_count += 1
+        elif alice_needs:
+            answer.append("Alice")
+            alice_count += 1
+        elif bob_needs:
+            answer.append("Bob")
+            bob_count += 1
         else:
-            if not stack or stack[-1] != pairs.get(ch):
-                print('NO')
-                return
-            stack.pop()
-    print('YES' if not stack else 'NO')
+            answer.append("None")
+    print(" ".join(answer))
 
 
 if __name__ == '__main__':
@@ -192,8 +205,8 @@ test('leaderboard ranks by solved count then ICPC penalty (20 min per wrong subm
           mode: 'submit',
           code: code || `print(${contestantId}, '${problemId}', ${offsetMs})`,
           verdict,
-          passed: verdict === 'accepted' ? 10 : 0,
-          total: 10,
+          passed: verdict === 'accepted' ? 20 : 0,
+          total: 20,
           executed: 1,
           stoppedEarly: verdict !== 'accepted',
           timeMs: 5,
@@ -206,16 +219,16 @@ test('leaderboard ranks by solved count then ICPC penalty (20 min per wrong subm
 
     // Finalist 1: one wrong (20 min penalty) then accepted at +2 min; later wrong ignored;
     // second problem accepted at +4 min => penalty 2 + 20 + 4 = 26 min, 2 solved.
-    rec('1', 'merge-intervals', 'wrong_answer', 60_000);
-    rec('1', 'merge-intervals', 'accepted', 120_000);
-    rec('1', 'merge-intervals', 'wrong_answer', 180_000);
-    rec('1', 'balanced-brackets', 'accepted', 240_000);
+    rec('1', 'count-dominant-elements', 'wrong_answer', 60_000);
+    rec('1', 'count-dominant-elements', 'accepted', 120_000);
+    rec('1', 'count-dominant-elements', 'wrong_answer', 180_000);
+    rec('1', 'assign-umbrella', 'accepted', 240_000);
 
     // Finalist 2: accepted first problem at +3 min => 1 solved, 3 min penalty.
-    rec('2', 'merge-intervals', 'accepted', 180_000);
+    rec('2', 'count-dominant-elements', 'accepted', 180_000);
 
     // Finalist 3: accepted first problem at +5 min => 1 solved, 5 min penalty.
-    rec('3', 'merge-intervals', 'accepted', 300_000);
+    rec('3', 'count-dominant-elements', 'accepted', 300_000);
 
     const leaderboard = contest.buildLeaderboard(store, t0 + 360_000);
     assert.equal(leaderboard.length, 10);
@@ -278,12 +291,12 @@ test('server-side secrets are never exposed by public pages, config or API error
   assert.equal(configRes.headers.get('x-content-type-options'), 'nosniff');
   const configText = await configRes.text();
   const configJson = JSON.parse(configText);
-  assert.equal(configJson.problem.id, 'merge-intervals');
-  assert.equal(configJson.testCount, 10);
+  assert.equal(configJson.problem.id, 'count-dominant-elements');
+  assert.equal(configJson.testCount, 20);
   assert.equal(configJson.sampleCount, 3);
   assert.deepEqual(
     configJson.problems.map((p) => p.id),
-    ['merge-intervals', 'balanced-brackets', 'grid-escape']
+    ['count-dominant-elements', 'assign-umbrella', 'make-network-connected']
   );
   assert.ok(configJson.problems.every((p) => p.tests === undefined));
 
@@ -418,7 +431,7 @@ test('contest schedule, auto-start, pre-start enforcement and extension', async 
   // Judge requests are rejected outside the contest window.
   const preStart = await c1.fetch('/api/judge', {
     method: 'POST',
-    body: { problemId: 'balanced-brackets', language: 'python', code: BALANCED_PY, mode: 'submit' },
+    body: { problemId: 'assign-umbrella', language: 'python', code: UMBRELLA_PY, mode: 'submit' },
   });
   assert.equal(preStart.status, 403);
   assert.equal(preStart.json.code, 'contest_not_started');
@@ -462,7 +475,7 @@ test('contest schedule, auto-start, pre-start enforcement and extension', async 
 
   const preStart2 = await c1.fetch('/api/judge', {
     method: 'POST',
-    body: { problemId: 'balanced-brackets', language: 'python', code: BALANCED_PY, mode: 'run' },
+    body: { problemId: 'assign-umbrella', language: 'python', code: UMBRELLA_PY, mode: 'run' },
   });
   assert.equal(preStart2.status, 403);
   assert.equal(preStart2.json.code, 'contest_not_started');
@@ -473,7 +486,7 @@ test('contest schedule, auto-start, pre-start enforcement and extension', async 
   assert.equal(contestView.json.contestant.id, '1');
   assert.deepEqual(
     contestView.json.problems.map((p) => p.id),
-    ['merge-intervals', 'balanced-brackets', 'grid-escape']
+    ['count-dominant-elements', 'assign-umbrella', 'make-network-connected']
   );
   for (const problem of contestView.json.problems) {
     assert.ok(Array.isArray(problem.statement.intro) && problem.statement.intro.length > 0);
@@ -577,28 +590,28 @@ test('judging works while running, hides hidden tests and records submissions', 
   // Wrong submission first, then an accepted one (creates a 20 minute penalty for finalist 1).
   const wrong = await c1.fetch('/api/judge', {
     method: 'POST',
-    body: { problemId: 'balanced-brackets', language: 'python', code: 'print("NO")\n', mode: 'submit' },
+    body: { problemId: 'assign-umbrella', language: 'python', code: 'print("None")\n', mode: 'submit' },
   });
   assert.equal(wrong.status, 200);
   assert.equal(wrong.json.verdict, 'wrong_answer');
   assert.equal(wrong.json.passed, 0);
   assert.equal(wrong.json.stoppedEarly, true);
-  assert.equal(wrong.json.problemId, 'balanced-brackets');
+  assert.equal(wrong.json.problemId, 'assign-umbrella');
   assert.equal(typeof wrong.json.submissionId, 'number');
   submissionIdC1Wrong = wrong.json.submissionId;
 
   const accepted = await c1.fetch('/api/judge', {
     method: 'POST',
-    body: { problemId: 'balanced-brackets', language: 'python', code: BALANCED_PY, mode: 'submit' },
+    body: { problemId: 'assign-umbrella', language: 'python', code: UMBRELLA_PY, mode: 'submit' },
   });
   assert.equal(accepted.status, 200);
   assert.equal(accepted.json.verdict, 'accepted');
-  assert.equal(accepted.json.passed, 10);
-  assert.equal(accepted.json.executed, 10);
+  assert.equal(accepted.json.passed, 20);
+  assert.equal(accepted.json.executed, 20);
   assert.equal(accepted.json.stoppedEarly, false);
-  assert.equal(accepted.json.results.length, 10);
+  assert.equal(accepted.json.results.length, 20);
   const hiddenPassed = accepted.json.results.filter((r) => !r.sample);
-  assert.equal(hiddenPassed.length, 7);
+  assert.equal(hiddenPassed.length, 18);
   for (const r of hiddenPassed) {
     assert.equal(r.status, 'accepted');
     assert.equal(r.input, undefined);
@@ -630,7 +643,7 @@ test('cross-contestant plagiarism raises a deduplicated alert; leaderboard and a
 
   const submit1 = await c2.fetch('/api/judge', {
     method: 'POST',
-    body: { problemId: 'balanced-brackets', language: 'python', code: BALANCED_PY, mode: 'submit' },
+    body: { problemId: 'assign-umbrella', language: 'python', code: UMBRELLA_PY, mode: 'submit' },
   });
   assert.equal(submit1.status, 200);
   assert.equal(submit1.json.verdict, 'accepted');
@@ -642,7 +655,7 @@ test('cross-contestant plagiarism raises a deduplicated alert; leaderboard and a
   assert.equal(alert.type, 'code_similarity');
   assert.deepEqual(alert.contestantIds, ['1', '2']);
   assert.deepEqual(alert.contestantNames, ['Finalist 1', 'Finalist 2']);
-  assert.equal(alert.problemId, 'balanced-brackets');
+  assert.equal(alert.problemId, 'assign-umbrella');
   assert.equal(alert.language, 'python');
   assert.ok(alert.similarity >= 0.85 && alert.similarity <= 1);
   assert.equal(alert.submissionIds.length, 2);
@@ -651,7 +664,7 @@ test('cross-contestant plagiarism raises a deduplicated alert; leaderboard and a
   // A second identical submission updates the existing alert instead of duplicating it.
   const submit2 = await c2.fetch('/api/judge', {
     method: 'POST',
-    body: { problemId: 'balanced-brackets', language: 'python', code: BALANCED_PY, mode: 'submit' },
+    body: { problemId: 'assign-umbrella', language: 'python', code: UMBRELLA_PY, mode: 'submit' },
   });
   assert.equal(submit2.status, 200);
   assert.equal(submit2.json.verdict, 'accepted');
@@ -679,7 +692,7 @@ test('cross-contestant plagiarism raises a deduplicated alert; leaderboard and a
   const detail = await admin.fetch(`/api/admin/submissions/${submissionIdC2}`);
   assert.equal(detail.status, 200);
   assert.equal(detail.json.submission.id, submissionIdC2);
-  assert.equal(detail.json.submission.code, BALANCED_PY);
+  assert.equal(detail.json.submission.code, UMBRELLA_PY);
   assert.equal(detail.json.submission.contestantName, 'Finalist 2');
   assert.equal(detail.json.submission.verdict, 'accepted');
 
@@ -719,7 +732,7 @@ test('locking a contestant blocks contest, judging, events and sign-in until unl
 
   const deniedJudge = await c2.fetch('/api/judge', {
     method: 'POST',
-    body: { problemId: 'balanced-brackets', language: 'python', code: BALANCED_PY, mode: 'run' },
+    body: { problemId: 'assign-umbrella', language: 'python', code: UMBRELLA_PY, mode: 'run' },
   });
   assert.equal(deniedJudge.status, 403);
   assert.equal(deniedJudge.json.code, 'blocked');
@@ -839,7 +852,7 @@ test('ending, immediate past-start, and full reset lifecycle on a fresh server',
 
     const afterEnd = await freshC.fetch('/api/judge', {
       method: 'POST',
-      body: { problemId: 'balanced-brackets', language: 'python', code: BALANCED_PY, mode: 'submit' },
+      body: { problemId: 'assign-umbrella', language: 'python', code: UMBRELLA_PY, mode: 'submit' },
     });
     assert.equal(afterEnd.status, 403);
     assert.equal(afterEnd.json.code, 'contest_ended');
@@ -913,15 +926,15 @@ test('rate limits: judge cooldowns, one in-flight judge, and login failure throt
     assert.equal((await c.login(CONTESTANT_DEFS[4].code)).status, 200);
 
     const runBody = {
-      problemId: 'balanced-brackets',
+      problemId: 'assign-umbrella',
       language: 'python',
-      code: BALANCED_PY,
+      code: UMBRELLA_PY,
       mode: 'run',
     };
     const run1 = await c.fetch('/api/judge', { method: 'POST', body: runBody });
     assert.equal(run1.status, 200);
     assert.equal(run1.json.verdict, 'accepted');
-    assert.equal(run1.json.total, 3);
+    assert.equal(run1.json.total, 2);
 
     const run2 = await c.fetch('/api/judge', { method: 'POST', body: runBody });
     assert.equal(run2.status, 429);
@@ -934,9 +947,9 @@ test('rate limits: judge cooldowns, one in-flight judge, and login failure throt
     assert.equal(run3.status, 200);
 
     const submitBody = {
-      problemId: 'balanced-brackets',
+      problemId: 'assign-umbrella',
       language: 'python',
-      code: BALANCED_PY,
+      code: UMBRELLA_PY,
       mode: 'submit',
     };
     const submit1 = await c.fetch('/api/judge', { method: 'POST', body: submitBody });
@@ -954,9 +967,9 @@ test('rate limits: judge cooldowns, one in-flight judge, and login failure throt
     // Only one judge job per contestant at a time.
     await sleep(400);
     const slow = {
-      problemId: 'balanced-brackets',
+      problemId: 'assign-umbrella',
       language: 'python',
-      code: 'import time\ntime.sleep(1.2)\nprint("NO")\n',
+      code: 'import time\ntime.sleep(1.2)\nprint("None")\n',
       mode: 'submit',
     };
     const slowPromise = c.fetch('/api/judge', { method: 'POST', body: slow });
@@ -1014,7 +1027,7 @@ test('contest state, submissions, events and sessions persist across restarts', 
 
     const sub = await c.fetch('/api/judge', {
       method: 'POST',
-      body: { problemId: 'balanced-brackets', language: 'python', code: BALANCED_PY, mode: 'submit' },
+      body: { problemId: 'assign-umbrella', language: 'python', code: UMBRELLA_PY, mode: 'submit' },
     });
     assert.equal(sub.status, 200);
     assert.equal(sub.json.verdict, 'accepted');
